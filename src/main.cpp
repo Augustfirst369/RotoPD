@@ -41,6 +41,22 @@ void printProfiles() {
   Serial.println("Other commands: 'p' = profiles, 'v' = read VBUS, 'on'/'off' = output");
 }
 
+uint8_t readReg8(uint8_t reg) {
+  Wire.beginTransmission(AP33772S_ADDRESS);
+  Wire.write(reg);
+  Wire.endTransmission(false);
+  Wire.requestFrom((uint8_t)AP33772S_ADDRESS, (uint8_t)1);
+  return Wire.available() ? Wire.read() : 0xFF;
+}
+
+void printRequestResult() {
+  delay(400);
+  uint8_t rlt = readReg8(CMD_PD_MSGRLT) & 0x07;
+  const char *rltStr = (rlt == 1) ? "SUCCESS" : (rlt == 2) ? "INVALID" : (rlt == 3) ? "FAILED/REJECTED" : "BUSY/NONE";
+  Serial.printf("Measured VBUS: %d mV | VREQ: %d mV | MSGRLT: %u (%s)\n",
+                usbpd.readVoltage(), usbpd.readVREQ(), rlt, rltStr);
+}
+
 void requestVoltage(int targetV) {
   int target_mV = targetV * 1000;
 
@@ -56,8 +72,7 @@ void requestVoltage(int targetV) {
         Serial.printf("Requesting %s PDO%d: %d V (max %d mA)...\n",
                       isEPR ? "EPR" : "SPR", i + 1, targetV, max_mA);
         usbpd.setFixPDO(i + 1, max_mA);
-        delay(400);
-        Serial.printf("Measured VBUS: %d mV\n", usbpd.readVoltage());
+        printRequestResult();
         return;
       }
     }
@@ -74,8 +89,7 @@ void requestVoltage(int targetV) {
         int max_mA = decodeMaxCurrent_mA(pdoList[i].pps.current_max);
         Serial.printf("Requesting PPS PDO%d: %d V (max %d mA)...\n", i + 1, targetV, max_mA);
         usbpd.setPPSPDO(i + 1, target_mV, max_mA);
-        delay(400);
-        Serial.printf("Measured VBUS: %d mV\n", usbpd.readVoltage());
+        printRequestResult();
         return;
       }
     } else if (isEPR && pdoList[i].avs.type == 1) {
@@ -84,8 +98,7 @@ void requestVoltage(int targetV) {
         int max_mA = decodeMaxCurrent_mA(pdoList[i].avs.current_max);
         Serial.printf("Requesting AVS PDO%d: %d V (max %d mA)...\n", i + 1, targetV, max_mA);
         usbpd.setAVSPDO(i + 1, target_mV, max_mA);
-        delay(400);
-        Serial.printf("Measured VBUS: %d mV\n", usbpd.readVoltage());
+        printRequestResult();
         return;
       }
     }

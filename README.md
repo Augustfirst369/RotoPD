@@ -36,7 +36,7 @@ monitor_filters = send_on_enter
 
 | Command | Action |
 | :--- | :--- |
-| `<voltage>` (e.g. `5`, `9`, `12`, `15`, `20`, `28`, `36`, `48`) | Requests the matching Fixed SPR (`PDO 1–7`) or EPR (`PDO 8–13`) profile using its max advertised current; falls back to PPS/AVS if supported, then prints measured `VBUS`. |
+| `<voltage>` (e.g. `5`, `9`, `12`, `15`, `20`, `28`, `36`, `48`) | Requests the matching Fixed SPR (`PDO 1–7`) or EPR (`PDO 8–13`) profile using its max advertised current; falls back to PPS/AVS if supported, then prints `Measured VBUS`, `VREQ`, and `MSGRLT` (`0 = BUSY/NONE`, `1 = SUCCESS`, `2 = INVALID`, `3 = FAILED/REJECTED`). |
 | `p` | Re-reads and prints all advertised PDO / APDO profiles. |
 | `v` | Prints current `VBUS` (mV), `I` (mA), and `Temp` (°C). |
 | `on` / `off` | Enables or disables the RotoPD output MOSFET (`VOUT`). |
@@ -58,7 +58,15 @@ The AP33772S supports up to **13 PDO slots** (`CMD_SRCPDO` `0x20`, 26 bytes):
   - `PDO2`: 9 V (3.00–3.24 A)
   - `PDO3`: 15 V (3.00–3.24 A)
   - `PDO4`: 20 V (2.25–2.49 A)
-- Switching voltages via terminal commands works reliably.
+- **Verified voltage switching (`MSGRLT: 1 (SUCCESS)` on all profiles):**
+  - `5` → `VBUS: 5040 mV`, `VREQ: 5000 mV`
+  - `9` → `VBUS: 9120 mV`, `VREQ: 9000 mV`
+  - `15` → `VBUS: 15440 mV`, `VREQ: 15000 mV`
+  - `20` → `VBUS: 20320 mV`, `VREQ: 20000 mV`
+
+### Generic / Cheap Chinese PD Charger (5 SPR + 1 PPS) — Failed Dynamic Switching
+- **Advertised profiles:** `5 V / 9 V / 12 V / 15 V / 20 V` (3 A) + `PPS 3.3–21 V` (3 A).
+- **Result:** Fails to switch voltage on both Fixed and PPS requests—stays at `VBUS: 5200 mV`, `VREQ: 5000 mV`, `MSGRLT: 0 (BUSY/NONE)` (charger ignores mid-session PD `Request` messages after initial boot).
 
 ### KFD 140W (`A100C6-62368-PD140W` / `A100-PD140W`, integrated USB-C cable) — Hardware Incompatible
 - **Symptom (even with XIAO completely disconnected from RotoPD):** `OUT` LED stays OFF, `STAT` LED dimly pulses.
@@ -69,5 +77,6 @@ The AP33772S supports up to **13 PDO slots** (`CMD_SRCPDO` `0x20`, 26 bytes):
 
 - **`OPMODE (0x03)`:** Bit 0 = `LGCYMOD` (Legacy 5 V), Bit 1 = `PDMOD` (USB-PD active), Bit 6 = `DR`, Bit 7 = `CCFLIP`.
 - **`STATUS (0x01)`:** Bit 0 = `STARTED`, Bit 1 = `READY`, Bit 2 = `NEWPDO`, Bits 3–6 = `UVP / OVP / OCP / OTP`.
+- **`PD_MSGRLT (0x33)`:** Bits `[2:0]` = last PD request result (`0 = BUSY/NONE`, `1 = SUCCESS`, `2 = INVALID`, `3 = FAILED/REJECTED`).
 - **`PDCONFIG (0x05)`:** Default `0x03` (Bit 0 = `EPR_MODE_EN`, Bit 1 = `PPS_AVS_EN`).
 - **`STAT` LED states (AP33772S):** 4 s breathing = normal (`VOUT` ON); solid ON = `VSELMIN` mismatch (`VOUT` OFF); 0.6 s flicker = fault (`UVP/OVP/OCP/OTP`).
